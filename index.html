@@ -1,0 +1,317 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>X Fanity</title>
+  <meta name="description" content="Video player">
+
+  <link rel="icon" href="/images/favicon.png" type="image/png">
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      background: #f3f3f3;
+      color: #111;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px 60px;
+    }
+
+    .logo {
+      text-decoration: none;
+      color: #0f172a;
+      font-size: 18px;
+      font-weight: bold;
+    }
+
+    .container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      min-height: calc(100vh - 100px);
+      padding: 20px 12px;
+    }
+
+    .video-wrapper {
+      width: 720px;
+      max-width: 100%;
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    video {
+      width: 100%;
+      display: block;
+      background: #000;
+    }
+
+    .video-status {
+      color: #666;
+      font-size: 14px;
+      text-align: center;
+    }
+
+    footer {
+      text-align: center;
+      padding: 24px;
+      font-size: 13px;
+      color: #666;
+    }
+
+    @media (max-width: 768px) {
+      header {
+        padding: 14px 16px;
+      }
+
+      .container {
+        min-height: calc(100vh - 70px);
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <a href="/" class="logo">X Fanity</a>
+</header>
+
+<main class="container">
+
+  <div class="video-wrapper">
+    <video
+      id="video"
+      controls
+      controlsList="nodownload noplaybackrate"
+      disablePictureInPicture
+      autoplay
+      muted
+      playsinline
+      preload="auto">
+    </video>
+  </div>
+
+  <p
+    id="videoStatus"
+    class="video-status"
+    role="status"
+    aria-live="polite">
+  </p>
+
+</main>
+
+<footer>
+  X Fanity
+</footer>
+
+<!-- =================================
+     VIDEO PLAYER
+================================= -->
+
+<script>
+(function () {
+  "use strict";
+
+  const VIDEO_CDN = "https://cdn.videy.co/";
+  const VIDEO_ID_PATTERN = /^[a-zA-Z0-9_-]{1,100}$/;
+
+  const video = document.getElementById("video");
+  const status = document.getElementById("videoStatus");
+
+  // Basic protection
+  document.addEventListener("contextmenu", function (e) {
+    e.preventDefault();
+  });
+
+  document.addEventListener("keydown", function (e) {
+    const key = e.key.toLowerCase();
+
+    if (
+      key === "f12" ||
+      (e.ctrlKey && e.shiftKey &&
+       ["i", "j", "c"].includes(key)) ||
+      (e.ctrlKey && key === "u")
+    ) {
+      e.preventDefault();
+    }
+  });
+
+  video.addEventListener("dragstart", function (e) {
+    e.preventDefault();
+  });
+
+  // Get video ID
+  const params = new URLSearchParams(
+    window.location.search
+  );
+
+  const VIDEO_ID = params.get("id");
+
+  function setStatus(message) {
+    status.textContent = message;
+  }
+
+  function loadVideo(extension) {
+    video.src =
+      VIDEO_CDN +
+      encodeURIComponent(VIDEO_ID) +
+      "." +
+      extension;
+
+    video.load();
+  }
+
+  function playVideo() {
+    video.play().catch(function () {
+      setStatus("Tekan tombol play untuk memutar video.");
+    });
+  }
+
+  if (VIDEO_ID && VIDEO_ID_PATTERN.test(VIDEO_ID)) {
+
+    document.title = VIDEO_ID;
+
+    let currentFormat = "mp4";
+    let fallbackAttempted = false;
+
+    video.addEventListener("loadeddata", function () {
+      setStatus("");
+      playVideo();
+    });
+
+    video.addEventListener("error", function () {
+
+      if (
+        currentFormat === "mp4" &&
+        !fallbackAttempted
+      ) {
+        fallbackAttempted = true;
+        currentFormat = "mov";
+
+        loadVideo("mov");
+        return;
+      }
+
+      setStatus("Video tidak tersedia atau gagal dimuat.");
+
+    });
+
+    // Load MP4 first
+    loadVideo("mp4");
+
+  } else {
+
+    video.remove();
+
+    setStatus(
+      VIDEO_ID
+        ? "ID video tidak valid."
+        : "Video not found"
+    );
+
+  }
+
+})();
+</script>
+
+<!-- =================================
+     POPUNDER DIRECT LINK
+     NO CLICK LIMIT
+================================= -->
+
+
+<script>
+(function () {
+  "use strict";
+
+  const targetUrl = "https://ryfweb.com/4/21a5a572d4b9ebacebe26851ade16f64";
+
+  const maxClicks = 3;
+  const resetTime = 30 * 1000; // 30 detik
+
+  const storageKey = "popunder_data";
+
+  function getData() {
+    try {
+      const data = JSON.parse(localStorage.getItem(storageKey));
+
+      if (!data || !Number.isFinite(data.count) ||
+          !Number.isFinite(data.startTime)) {
+        return { count: 0, startTime: 0 };
+      }
+
+      return data;
+    } catch (e) {
+      return { count: 0, startTime: 0 };
+    }
+  }
+
+  document.addEventListener("click", function () {
+    const now = Date.now();
+    let data = getData();
+
+    // Reset setelah 30 detik sejak klik pertama
+    if (!data.startTime || now - data.startTime >= resetTime) {
+      data = {
+        count: 0,
+        startTime: now
+      };
+    }
+
+    // Maksimal 3 kali membuka iklan
+    if (data.count >= maxClicks) {
+      localStorage.setItem(storageKey, JSON.stringify(data));
+      return;
+    }
+
+    data.count++;
+
+    localStorage.setItem(storageKey, JSON.stringify(data));
+
+    // Buka direct link
+    window.open(targetUrl, "_blank");
+  });
+})();
+</script>
+
+
+<!-- =================================
+     HISTATS ANALYTICS
+================================= -->
+  
+<!-- Histats.com  START  (aync)-->
+<script type="text/javascript">var _Hasync= _Hasync|| [];
+_Hasync.push(['Histats.start', '1,5046462,4,0,0,0,00010000']);
+_Hasync.push(['Histats.fasi', '1']);
+_Hasync.push(['Histats.track_hits', '']);
+(function() {
+var hs = document.createElement('script'); hs.type = 'text/javascript'; hs.async = true;
+hs.src = ('//s10.histats.com/js15_as.js');
+(document.getElementsByTagName('head')[0] || document.getElementsByTagName('body')[0]).appendChild(hs);
+})();</script>
+<noscript><a href="/" target="_blank"><img src="//sstatic1.histats.com/0.gif?5046462&amp;101" alt="free hit counter" border="0" /></a></noscript>
+<!-- Histats.com  END  -->
+  
+</body>
+</html>
