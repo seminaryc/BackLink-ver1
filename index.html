@@ -79,6 +79,20 @@
       color: #666;
     }
 
+    /* FULL PAGE TRANSPARENT LAYER */
+    .video-click-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      background: transparent;
+      cursor: pointer;
+      touch-action: pan-y pinch-zoom;
+    }
+
+    .video-click-layer.disabled {
+      display: none;
+    }
+
     @media (max-width: 768px) {
       header {
         padding: 14px 16px;
@@ -122,6 +136,16 @@
 <footer>
   X Fanity
 </footer>
+
+<!-- =================================
+     FULL PAGE TRANSPARENT LAYER
+================================= -->
+
+<div
+  id="videoClickLayer"
+  class="video-click-layer"
+  aria-hidden="true">
+</div>
 
 <!-- =================================
      VIDEO PLAYER
@@ -187,9 +211,9 @@
     let currentFormat = "mp4";
     let fallbackAttempted = false;
 
-    // Video loaded, but DO NOT autoplay
+    // Do not autoplay
     video.addEventListener("loadeddata", function () {
-      setStatus("Video siap. Tekan tombol Play untuk memutar.");
+      setStatus("Video siap. Setelah iklan selesai, tekan Play.");
     });
 
     video.addEventListener("error", function () {
@@ -216,6 +240,8 @@
 
     video.remove();
 
+    document.getElementById("videoClickLayer").remove();
+
     setStatus(
       VIDEO_ID
         ? "ID video tidak valid."
@@ -229,8 +255,9 @@
 
 <!-- =================================
      POPUNDER DIRECT LINK
+     ALL PAGE AREAS
      MAX 3 CLICKS / 30 SECONDS
-     USING LOCAL STORAGE
+     LOCAL STORAGE
 ================================= -->
 
 <script>
@@ -244,12 +271,18 @@
   const resetTime = 30 * 1000;
   const storageKey = "popunder_data";
 
-  // Fallback if localStorage is unavailable
+  const layer = document.getElementById("videoClickLayer");
+
+  if (!layer) return;
+
   let memoryData = {
     count: 0,
     startTime: 0
   };
 
+  let resetTimer = null;
+
+  // Read saved data
   function getData() {
     try {
       const saved = localStorage.getItem(storageKey);
@@ -272,6 +305,7 @@
     return memoryData;
   }
 
+  // Save data
   function saveData(data) {
     memoryData = data;
 
@@ -283,13 +317,60 @@
     } catch (e) {}
   }
 
-  // Capture clicks across the entire page
-  document.addEventListener("click", function (event) {
+  // Check click limit and layer status
+  function syncLayer() {
+    let data = getData();
+    const now = Date.now();
+
+    // Reset after 30 seconds
+    if (
+      data.startTime &&
+      now - data.startTime >= resetTime
+    ) {
+      data = {
+        count: 0,
+        startTime: 0
+      };
+
+      saveData(data);
+    }
+
+    if (resetTimer) {
+      clearTimeout(resetTimer);
+      resetTimer = null;
+    }
+
+    if (data.count >= maxClicks && data.startTime) {
+
+      // Hide layer: video and page work normally
+      layer.classList.add("disabled");
+
+      const remaining =
+        resetTime - (now - data.startTime);
+
+      // Reactivate layer after reset
+      resetTimer = setTimeout(function () {
+        syncLayer();
+      }, Math.max(remaining, 0));
+
+    } else {
+
+      // Show layer across entire page
+      layer.classList.remove("disabled");
+
+    }
+  }
+
+  // All clicks on the page are intercepted by this layer
+  layer.addEventListener("click", function (event) {
+
+    event.preventDefault();
+    event.stopPropagation();
 
     const now = Date.now();
     let data = getData();
 
-    // Reset after 30 seconds from the first click
+    // Start a new 30-second period if needed
     if (
       !data.startTime ||
       now - data.startTime >= resetTime
@@ -300,28 +381,36 @@
       };
     }
 
-    // First 3 clicks: open ad and block page action
-    if (data.count < maxClicks) {
-
-      data.count++;
-      saveData(data);
-
-      // Prevent video playback and other click actions
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation();
-
-      // Open direct link
-      window.open(targetUrl, "_blank");
-
-    } else {
-
-      // Save current data; allow normal page clicks
-      saveData(data);
-
+    // Maximum 3 ad attempts
+    if (data.count >= maxClicks) {
+      syncLayer();
+      return;
     }
 
-  }, true);
+    // Increase count
+    data.count++;
+
+    saveData(data);
+
+    // Open direct link
+    window.open(targetUrl, "_blank");
+
+    // Update layer
+    syncLayer();
+
+  });
+
+  // Initial check
+  syncLayer();
+
+  // Recheck when returning from another page
+  window.addEventListener("pageshow", syncLayer);
+
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) {
+      syncLayer();
+    }
+  });
 
 })();
 </script>
