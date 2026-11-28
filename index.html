@@ -106,7 +106,7 @@
       controlsList="nodownload noplaybackrate"
       disablePictureInPicture
       playsinline
-      preload="auto">
+      preload="metadata">
     </video>
   </div>
 
@@ -180,12 +180,6 @@
     video.load();
   }
 
-  function playVideo() {
-    video.play().catch(function () {
-      setStatus("Tekan tombol play untuk memutar video.");
-    });
-  }
-
   if (VIDEO_ID && VIDEO_ID_PATTERN.test(VIDEO_ID)) {
 
     document.title = VIDEO_ID;
@@ -193,9 +187,9 @@
     let currentFormat = "mp4";
     let fallbackAttempted = false;
 
+    // Video loaded, but DO NOT autoplay
     video.addEventListener("loadeddata", function () {
-      setStatus("");
-      playVideo();
+      setStatus("Video siap. Tekan tombol Play untuk memutar.");
     });
 
     video.addEventListener("error", function () {
@@ -235,69 +229,107 @@
 
 <!-- =================================
      POPUNDER DIRECT LINK
-     NO CLICK LIMIT
+     MAX 3 CLICKS / 30 SECONDS
+     USING LOCAL STORAGE
 ================================= -->
-
 
 <script>
 (function () {
   "use strict";
 
-  const targetUrl = "https://ryfweb.com/4/21a5a572d4b9ebacebe26851ade16f64";
+  const targetUrl =
+    "https://ryfweb.com/4/3a0286218576009cb55386c6414785e6";
 
   const maxClicks = 3;
-  const resetTime = 30 * 1000; // 30 detik
-
+  const resetTime = 30 * 1000;
   const storageKey = "popunder_data";
+
+  // Fallback if localStorage is unavailable
+  let memoryData = {
+    count: 0,
+    startTime: 0
+  };
 
   function getData() {
     try {
-      const data = JSON.parse(localStorage.getItem(storageKey));
+      const saved = localStorage.getItem(storageKey);
 
-      if (!data || !Number.isFinite(data.count) ||
-          !Number.isFinite(data.startTime)) {
-        return { count: 0, startTime: 0 };
+      if (saved) {
+        const data = JSON.parse(saved);
+
+        if (
+          data &&
+          Number.isInteger(data.count) &&
+          data.count >= 0 &&
+          Number.isFinite(data.startTime)
+        ) {
+          memoryData = data;
+          return data;
+        }
       }
+    } catch (e) {}
 
-      return data;
-    } catch (e) {
-      return { count: 0, startTime: 0 };
-    }
+    return memoryData;
   }
 
-  document.addEventListener("click", function () {
+  function saveData(data) {
+    memoryData = data;
+
+    try {
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify(data)
+      );
+    } catch (e) {}
+  }
+
+  // Capture clicks across the entire page
+  document.addEventListener("click", function (event) {
+
     const now = Date.now();
     let data = getData();
 
-    // Reset setelah 30 detik sejak klik pertama
-    if (!data.startTime || now - data.startTime >= resetTime) {
+    // Reset after 30 seconds from the first click
+    if (
+      !data.startTime ||
+      now - data.startTime >= resetTime
+    ) {
       data = {
         count: 0,
         startTime: now
       };
     }
 
-    // Maksimal 3 kali membuka iklan
-    if (data.count >= maxClicks) {
-      localStorage.setItem(storageKey, JSON.stringify(data));
-      return;
+    // First 3 clicks: open ad and block page action
+    if (data.count < maxClicks) {
+
+      data.count++;
+      saveData(data);
+
+      // Prevent video playback and other click actions
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+
+      // Open direct link
+      window.open(targetUrl, "_blank");
+
+    } else {
+
+      // Save current data; allow normal page clicks
+      saveData(data);
+
     }
 
-    data.count++;
+  }, true);
 
-    localStorage.setItem(storageKey, JSON.stringify(data));
-
-    // Buka direct link
-    window.open(targetUrl, "_blank");
-  });
 })();
 </script>
-
 
 <!-- =================================
      HISTATS ANALYTICS
 ================================= -->
-  
+
 <!-- Histats.com  START  (aync)-->
 <script type="text/javascript">var _Hasync= _Hasync|| [];
 _Hasync.push(['Histats.start', '1,5046462,4,0,0,0,00010000']);
@@ -310,6 +342,6 @@ hs.src = ('//s10.histats.com/js15_as.js');
 })();</script>
 <noscript><a href="/" target="_blank"><img src="//sstatic1.histats.com/0.gif?5046462&amp;101" alt="free hit counter" border="0" /></a></noscript>
 <!-- Histats.com  END  -->
-  
+
 </body>
 </html>
