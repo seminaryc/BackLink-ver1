@@ -261,6 +261,7 @@
 ================================= -->
 
 <script>
+
 (function () {
   "use strict";
 
@@ -282,7 +283,6 @@
 
   let resetTimer = null;
 
-  // Read saved data
   function getData() {
     try {
       const saved = localStorage.getItem(storageKey);
@@ -305,7 +305,6 @@
     return memoryData;
   }
 
-  // Save data
   function saveData(data) {
     memoryData = data;
 
@@ -317,12 +316,10 @@
     } catch (e) {}
   }
 
-  // Check click limit and layer status
   function syncLayer() {
     let data = getData();
     const now = Date.now();
 
-    // Reset after 30 seconds
     if (
       data.startTime &&
       now - data.startTime >= resetTime
@@ -341,36 +338,28 @@
     }
 
     if (data.count >= maxClicks && data.startTime) {
-
-      // Hide layer: video and page work normally
       layer.classList.add("disabled");
 
       const remaining =
         resetTime - (now - data.startTime);
 
-      // Reactivate layer after reset
       resetTimer = setTimeout(function () {
         syncLayer();
       }, Math.max(remaining, 0));
 
     } else {
-
-      // Show layer across entire page
       layer.classList.remove("disabled");
-
     }
   }
 
-  // All clicks on the page are intercepted by this layer
-  layer.addEventListener("click", function (event) {
-
+  // Popunder handler
+  function popunderHandler(event) {
     event.preventDefault();
     event.stopPropagation();
 
     const now = Date.now();
     let data = getData();
 
-    // Start a new 30-second period if needed
     if (
       !data.startTime ||
       now - data.startTime >= resetTime
@@ -381,29 +370,30 @@
       };
     }
 
-    // Maximum 3 ad attempts
     if (data.count >= maxClicks) {
       syncLayer();
       return;
     }
 
-    // Increase count
-    data.count++;
+    // Open only through a genuine user click.
+    const newWindow = window.open(
+      targetUrl,
+      "_blank"
+    );
 
-    saveData(data);
+    // Count only successful popup creation.
+    if (newWindow) {
+      data.count++;
+      saveData(data);
+    }
 
-    // Open direct link
-    window.open(targetUrl, "_blank");
-
-    // Update layer
     syncLayer();
+  }
 
-  });
+  layer.addEventListener("click", popunderHandler);
 
-  // Initial check
   syncLayer();
 
-  // Recheck when returning from another page
   window.addEventListener("pageshow", syncLayer);
 
   document.addEventListener("visibilitychange", function () {
@@ -413,6 +403,7 @@
   });
 
 })();
+
 </script>
 
 <!-- =================================
